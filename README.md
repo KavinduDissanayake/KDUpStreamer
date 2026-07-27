@@ -1,6 +1,9 @@
 # KDUpStreamer
 
-[![Build Status](https://travis-ci.org/joemccann/dillinger.svg?branch=master)](https://travis-ci.org/joemccann/dillinger)
+![Swift](https://img.shields.io/badge/Swift-5.10%2B-orange.svg)
+![Platforms](https://img.shields.io/badge/platforms-iOS-lightgrey.svg)
+![SPM](https://img.shields.io/badge/SPM-compatible-brightgreen.svg)
+[![Release](https://img.shields.io/github/v/tag/KavinduDissanayake/KDUpStreamer?label=release)](https://github.com/KavinduDissanayake/KDUpStreamer/releases)
 
 A very simple and elegant update notifier for iOS apps using SwiftUI. `KDUpStreamer` helps you to display update information and guide users to the latest version of your app on the App Store.
 
@@ -17,7 +20,7 @@ Add the following line to your `Package.swift` file:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/KavinduDissanayake/KDUpStreamer", from: "1.0.0")
+    .package(url: "https://github.com/KavinduDissanayake/KDUpStreamer", from: "1.3")
 ]
 ```
 
