@@ -4,6 +4,7 @@ public struct UpstreamButtonView<CustomButton: View>: View {
     @ObservedObject private var upstream: UpstreamButton.Upstream
     private let customButtonView: CustomButton?
     private let displaySections: DisplaySections
+    private let config: UpstreamConfig
     
     public enum DisplaySections {
         case all
@@ -13,17 +14,28 @@ public struct UpstreamButtonView<CustomButton: View>: View {
     }
     
     // Initializer with custom button view
-    public init(upstream: UpstreamButton.Upstream, customButtonView: CustomButton, displaySections: DisplaySections = .onlyButton) {
+    public init(
+        upstream: UpstreamButton.Upstream,
+        customButtonView: CustomButton,
+        displaySections: DisplaySections = .onlyButton,
+        config: UpstreamConfig = UpstreamConfig()
+    ) {
         self.upstream = upstream
         self.customButtonView = customButtonView
         self.displaySections = displaySections
+        self.config = config
     }
     
     // Initializer without custom button view
-    public init(upstream: UpstreamButton.Upstream, displaySections: DisplaySections = .all) where CustomButton == EmptyView {
+    public init(
+        upstream: UpstreamButton.Upstream,
+        displaySections: DisplaySections = .all,
+        config: UpstreamConfig = UpstreamConfig()
+    ) where CustomButton == EmptyView {
         self.upstream = upstream
         self.customButtonView = nil
         self.displaySections = displaySections
+        self.config = config
     }
     
     public var body: some View {
@@ -58,13 +70,13 @@ public struct UpstreamButtonView<CustomButton: View>: View {
             }
         } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .frame(height: 50)
-                    .foregroundColor(.blue)
+                RoundedRectangle(cornerRadius: config.defaultButtonCornerRadius)
+                    .frame(height: config.defaultButtonHeight)
+                    .foregroundColor(config.defaultButtonBackgroundColor)
                 
                 Text("Update Now")
-                    .foregroundColor(.white)
-                    .bold()
+                    .foregroundColor(config.defaultButtonTextColor)
+                    .font(config.defaultButtonFont)
             }
         }
     }
@@ -72,16 +84,16 @@ public struct UpstreamButtonView<CustomButton: View>: View {
     private func component(header: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             Text(header)
-                .font(.largeTitle)
+                .font(config.headerFont)
                 .bold()
-                .foregroundColor(.primary)
+                .foregroundColor(config.headerTextColor)
             
             Text(text)
-                .font(.body)
-                .padding(12)
-                .foregroundColor(.primary)
-                .background(Color(.secondarySystemBackground))
-                .cornerRadius(12)
+                .font(config.contentFont)
+                .padding(config.contentPadding)
+                .foregroundColor(config.contentTextColor)
+                .background(config.contentBackgroundColor)
+                .cornerRadius(config.contentCornerRadius)
         }
     }
 }
