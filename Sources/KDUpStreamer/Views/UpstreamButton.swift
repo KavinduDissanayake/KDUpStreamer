@@ -10,49 +10,133 @@ import SwiftUI
 import Combine
 
 public class UpstreamButton {
-    
+
     public class Upstream: ObservableObject {
-        
+
         @Published public var data: ResultResponse = .init()
         @Published public var showUpstreamView: Bool = false
         @Published public var updateStatus: UpdateStatus = .updateNotAvailable
-        
-        public init(appId: String) {
-            Task {
-                await fetchStatus(appID: appId)
+        @Published public var lastError: iTuneApiFailure? = nil
+
+        public let appId: String?
+        public let bundleId: String?
+        public let countryCode: String?
+
+        private let session: URLSession
+        private let currentVersionProvider: () -> String
+
+        /// Backward-compatible initializer using an App Store numeric app ID.
+        public convenience init(appId: String) {
+            self.init(
+                appId: appId,
+                bundleId: nil,
+                countryCode: nil,
+                currentVersion: nil,
+                session: .shared,
+                autoFetch: true
+            )
+        }
+
+        /// Full initializer supporting automatic `Bundle.main.bundleIdentifier` lookup, regional storefronts, and custom sessions.
+        public init(
+            appId: String? = nil,
+            bundleId: String? = Bundle.main.bundleIdentifier,
+            countryCode: String? = nil,
+            currentVersion: String? = nil,
+            session: URLSession = .shared,
+            autoFetch: Bool = true
+        ) {
+            self.appId = appId
+            self.bundleId = bundleId
+            self.countryCode = countryCode
+            self.session = session
+            self.currentVersionProvider = {
+                currentVersion ?? UIApplication.appVersion
+            }
+
+            if autoFetch {
+                Task {
+                    await fetchStatus()
+                }
             }
         }
-        
+
+        /// Backward-compatible fetch using an explicit `appID`.
         public func fetchStatus(appID: String) async {
+            await performFetch(appID: appID, bundleId: nil)
+        }
+
+        /// Fetches App Store version metadata using the configured `appId` or `bundleId`.
+        public func fetchStatus() async {
+            await performFetch(appID: appId, bundleId: bundleId)
+        }
+
+        private func performFetch(appID: String?, bundleId: String?) async {
             do {
-                let data = try await iTuneApiManager.getAppInformation(appID: appID)
-                if let firstResult = data.results.first, await firstResult.version != UIApplication.appVersion {
-                    DispatchQueue.main.async {
-                        self.updateStatus = .updateAvailable
+                let response = try await iTuneApiManager.getAppInformation(
+                    appID: appID,
+                    bundleId: bundleId,
+                    countryCode: countryCode,
+                    cacheBust: true,
+                    session: session
+                )
+
+                let installedVersion = currentVersionProvider()
+                if let firstResult = response.results.first {
+                    let newerAvailable = VersionComparator.isStoreVersionNewer(
+                        storeVersion: firstResult.version,
+                        currentVersion: installedVersion
+                    )
+                    await MainActor.run {
                         self.data = firstResult
+                        self.updateStatus = newerAvailable ? .updateAvailable : .updateNotAvailable
+                        self.showUpstreamView = newerAvailable
+                        self.lastError = nil
+                    }
+                } else {
+                    await MainActor.run {
+                        self.updateStatus = .updateNotAvailable
+                        self.showUpstreamView = false
+                        self.lastError = .dataNotFound
                     }
                 }
+            } catch let apiError as iTuneApiFailure {
+                await MainActor.run {
+                    self.lastError = apiError
+                }
             } catch {
-                print("ERROR: ", error.localizedDescription)
+                await MainActor.run {
+                    self.lastError = .unknownError
+                }
             }
         }
-        
+
         public var isUpdateAvailable: Bool {
-            return updateStatus == .updateAvailable
+            updateStatus == .updateAvailable
+        }
+
+        /// Evaluates whether an update prompt should currently be shown based on `isUpdateAvailable` and `UpdateReminderStore`.
+        public func shouldShowPrompt(
+            policy: UpdatePolicy = .soft(),
+            reminderStore: UpdateReminderStore = UpdateReminderStore(),
+            now: Date = Date()
+        ) -> Bool {
+            guard isUpdateAvailable else { return false }
+            return reminderStore.shouldPrompt(forVersion: data.version, policy: policy, now: now)
         }
     }
-    
-    public enum UpdateStatus {
+
+    public enum UpdateStatus: Equatable, Sendable {
         case updateAvailable
         case updateNotAvailable
     }
-    
-    public enum iTuneApiFailure: Error, LocalizedError {
+
+    public enum iTuneApiFailure: Error, LocalizedError, Equatable, Sendable {
         case dataNotFound
         case wrongURL
         case timeOut
         case unknownError
-        
+
         public var errorDescription: String? {
             switch self {
             case .dataNotFound:
