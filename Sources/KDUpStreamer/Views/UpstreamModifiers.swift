@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import StoreKit
 
 // MARK: - Alert Modifier
 
@@ -52,11 +51,7 @@ public struct UpStreamerAlertModifier: ViewModifier {
             }
             .alert(alertTitle, isPresented: $isPresented) {
                 Button("Update Now") {
-                    if let onUpdate {
-                        onUpdate()
-                    } else if let url = URL(string: upstream.data.trackViewUrl) {
-                        UIApplication.shared.open(url)
-                    }
+                    handleUpdateTap()
                 }
 
                 if case let .soft(remindAfterDays, allowSkipVersion) = policy {
@@ -75,6 +70,32 @@ public struct UpStreamerAlertModifier: ViewModifier {
             } message: {
                 Text(alertMessage)
             }
+    }
+
+    private func handleUpdateTap() {
+        if let onUpdate {
+            onUpdate()
+            // If custom handler kept the app foregrounded under .force, re-assert prompt on the next tick.
+            if policy == .force {
+                DispatchQueue.main.async {
+                    if scenePhase == .active {
+                        refreshPresentation()
+                    }
+                }
+            }
+        } else if let url = URL(string: upstream.data.trackViewUrl) {
+            UIApplication.shared.open(url) { opened in
+                if !opened && policy == .force {
+                    DispatchQueue.main.async {
+                        refreshPresentation()
+                    }
+                }
+            }
+        } else if policy == .force {
+            DispatchQueue.main.async {
+                refreshPresentation()
+            }
+        }
     }
 
     private var alertMessage: String {
@@ -124,6 +145,14 @@ public struct UpStreamerSheetModifier: ViewModifier {
             .onChange(of: upstream.updateStatus) { _ in
                 refreshPresentation()
             }
+            .onChange(of: upstream.data.version) { _ in
+                refreshPresentation()
+            }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active {
+                    refreshPresentation()
+                }
+            }
             .sheet(isPresented: $isPresented) {
                 NavigationView {
                     VStack(spacing: 16) {
@@ -162,6 +191,7 @@ public struct UpStreamerSheetModifier: ViewModifier {
                     )
                     .navigationBarTitleDisplayMode(.inline)
                 }
+                .navigationViewStyle(.stack)
                 .interactiveDismissDisabled(policy == .force)
             }
     }
