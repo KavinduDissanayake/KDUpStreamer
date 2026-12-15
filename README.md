@@ -16,7 +16,7 @@ A simple, elegant App Store update notifier for iOS apps using SwiftUI. `KDUpStr
 
 ## Requirements
 * iOS 15+
-* Xcode 15+
+* Xcode 15.3+
 * Swift 5.10+
 
 ## Installation

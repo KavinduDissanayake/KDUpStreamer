@@ -88,15 +88,17 @@ public class UpstreamButton {
                         currentVersion: installedVersion
                     )
                     await MainActor.run {
-                        self.data = firstResult
-                        self.updateStatus = newerAvailable ? .updateAvailable : .updateNotAvailable
-                        self.showUpstreamView = newerAvailable
+                        if newerAvailable {
+                            self.data = firstResult
+                            self.updateStatus = .updateAvailable
+                        } else {
+                            self.updateStatus = .updateNotAvailable
+                        }
                         self.lastError = nil
                     }
                 } else {
                     await MainActor.run {
                         self.updateStatus = .updateNotAvailable
-                        self.showUpstreamView = false
                         self.lastError = .dataNotFound
                     }
                 }

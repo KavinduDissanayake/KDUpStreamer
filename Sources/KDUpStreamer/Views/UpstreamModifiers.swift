@@ -17,6 +17,7 @@ public struct UpStreamerAlertModifier: ViewModifier {
     private let alertTitle: String
     private let onUpdate: (() -> Void)?
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isPresented: Bool = false
 
     public init(
@@ -44,18 +45,17 @@ public struct UpStreamerAlertModifier: ViewModifier {
             .onChange(of: upstream.data.version) { _ in
                 refreshPresentation()
             }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active {
+                    refreshPresentation()
+                }
+            }
             .alert(alertTitle, isPresented: $isPresented) {
                 Button("Update Now") {
                     if let onUpdate {
                         onUpdate()
                     } else if let url = URL(string: upstream.data.trackViewUrl) {
                         UIApplication.shared.open(url)
-                    }
-                    if policy == .force {
-                        // Re-assert prompt if user returns without updating under force policy
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            refreshPresentation()
-                        }
                     }
                 }
 
@@ -99,6 +99,7 @@ public struct UpStreamerSheetModifier: ViewModifier {
     private let config: UpstreamConfig
     private let reminderStore: UpdateReminderStore
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isPresented: Bool = false
 
     public init(

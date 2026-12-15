@@ -13,7 +13,21 @@ import SwiftUI
 // MARK: - Mock URLProtocol for Deterministic End-to-End API Tests
 
 private final class MockITunesURLProtocol: URLProtocol {
-    static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+    private static let lock = NSLock()
+    private static var _requestHandler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
+
+    static var requestHandler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _requestHandler
+        }
+        set {
+            lock.lock()
+            _requestHandler = newValue
+            lock.unlock()
+        }
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -34,6 +48,26 @@ private final class MockITunesURLProtocol: URLProtocol {
     }
 
     override func stopLoading() {}
+}
+
+private final class LockedValue<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: T
+
+    init(_ value: T) { self.storage = value }
+
+    var value: T {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return storage
+        }
+        set {
+            lock.lock()
+            storage = newValue
+            lock.unlock()
+        }
+    }
 }
 
 final class KDUpStreamerTests: XCTestCase {
@@ -111,10 +145,10 @@ final class KDUpStreamerTests: XCTestCase {
 
     func testEndToEndUpdateAvailableFlowWithBundleIdAndSoftPolicy() async {
         let session = makeMockSession()
-        var capturedURL: URL?
+        let capturedURL = LockedValue<URL?>(nil)
 
         MockITunesURLProtocol.requestHandler = { request in
-            capturedURL = request.url
+            capturedURL.value = request.url
             let json = """
             {
               "resultCount": 1,
@@ -146,10 +180,11 @@ final class KDUpStreamerTests: XCTestCase {
 
         await upstream.fetchStatus()
 
-        XCTAssertTrue(capturedURL?.path == "/us/lookup")
+        XCTAssertEqual(capturedURL.value?.path, "/us/lookup")
         XCTAssertTrue(upstream.isUpdateAvailable)
         XCTAssertEqual(upstream.updateStatus, .updateAvailable)
-        XCTAssertTrue(upstream.showUpstreamView)
+        // Backward compatibility: fetchStatus must not auto-mutate showUpstreamView
+        XCTAssertFalse(upstream.showUpstreamView)
         XCTAssertEqual(upstream.data.version, "2.1.0")
         XCTAssertEqual(upstream.data.trackId, 123456789)
         XCTAssertEqual(upstream.data.releaseNotes, "Faster performance and new dark theme.")
