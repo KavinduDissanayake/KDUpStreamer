@@ -16,7 +16,12 @@ let package = Package(
     targets: [
         .target(
             name: "KDUpStreamer",
-            dependencies: []),
+            dependencies: [],
+            exclude: ["cover_image.png"],
+            resources: [
+                .process("PrivacyInfo.xcprivacy")
+            ]
+        ),
         .testTarget(
             name: "KDUpStreamerTests",
             dependencies: ["KDUpStreamer"]),
